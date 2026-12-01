@@ -86,7 +86,7 @@ ehrdyn-icu verify-checksums --root .
 git diff --check
 ```
 
-`ehrdyn-icu --version` and package metadata report `2.2.0`. The
+`ehrdyn-icu --version` and package metadata report `2.3.0`. The
 manuscript-facing workflow is documented
 in [PAPER_ARTIFACT.md](PAPER_ARTIFACT.md).
 
@@ -215,3 +215,55 @@ counterfactual benefit claims, clinical deployment, and autonomous decisions.
 
 Citation metadata are in [CITATION.cff](CITATION.cff). The repository is
 <https://github.com/cys1102/ehrdyn>.
+
+## Known-effect simulators and diagnostics (2.3.0)
+
+The known-effect variant removes action associations from the frozen transition model and reward/outcome head, including their action history inputs. It replaces those inputs with the calibrated action marginal and adds a specified, state-mediated effect to the standardized state update. The effect is synthetic. Results are scenario analyses at the stated effect strength, not estimates of clinical treatment effects.
+
+Run the variant on credentialed fitted simulators with:
+
+```bash
+ehrdyn-icu fitted-simulator \
+  --mode evaluate \
+  --constructor-root CONSTRUCTOR_ROOT \
+  --restricted-root RESTRICTED_ROOT \
+  --output OUTPUT_DIR \
+  --known-effect-gamma 0.3 \
+  --state-update-weights upper \
+  --ope-denominator exact_behavior \
+  --ope-episodes 1024
+```
+
+Running on the real fitted simulators requires credentialed checkpoints. The public synthetic smoke uses synthetic fixtures:
+
+```bash
+ehrdyn-icu fitted-synthetic-smoke \
+  --output OUTPUT_DIR \
+  --known-effect-gamma 0.3 \
+  --ope-denominator exact_behavior \
+  --ope-episodes 64
+```
+
+Run a null check through the smoke with:
+
+```bash
+ehrdyn-icu fitted-synthetic-smoke \
+  --output OUTPUT_DIR \
+  --known-effect-gamma 0
+```
+
+`--known-effect-gamma` selects the variant and sets the effect strength. Without it, the paper's simulator is used unchanged. The delay defaults to 0. The variant defaults to `upper` weights, with persistence 0.85 and learned change 0.40, or 0.30 for AKI. The `default` weights use persistence 0.55 and learned change 0.20, matching the paper's reference. Both `terminal_once` and `per_step_head` are supported in the observed regime only.
+
+For off-policy evaluation (OPE), `crossfit_stronger` uses re-estimated logging probabilities as in the paper. `exact_behavior` uses the simulator's known logging probabilities. `--ope-episodes` sets the logged dataset size. The paper uses 256. Receipts record the known-effect settings, denominator, and dataset size.
+
+The Python interface is `known_effect_simulator(simulator, task_name, gamma=0.3, delay=0, weights="upper")` in `kdd2027_benchmark.fitted.known_effect`. Its `oracle_policy` and `anti_oracle_policy` select supported actions closest to and farthest from the state-dependent target intensity. They are privileged references. `mixture_policy` supports policy mixtures.
+
+In `kdd2027_benchmark.fitted.known_effect_diagnostics`, `null_check` checks that gamma = 0 gives identical episodes for every policy under common random numbers. `designed_policy_test` evaluates behavior mixtures toward the oracle or anti-oracle using direct-rollout truth and fresh logged datasets under each OPE denominator. `summarize_designed_policy_test` reports the slope of signed error on the true value difference from behavior, a dataset-bootstrap interval, and errors at the two extreme mixtures.
+
+Inspect controlled dynamics headroom from the released aggregate returns with:
+
+```bash
+ehrdyn-icu controlled-dynamics-headroom
+```
+
+The command reports, per profile, the history-only true-model planner minus the persistence planner and the best learned planner minus persistence, on the control-scaled return. The table covers the four controls, the true-model planner, and seven transition-model planners in the 40 public development environments. Recomputing planner returns requires the full controlled pipeline.

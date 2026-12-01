@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ehrdyn-icu"
-version = "2.2.0"
+version = "2.3.0"
 description = "EHRDyn benchmark workflows for offline reinforcement learning from EHRs"
 requires-python = ">=3.11,<3.14"
 dependencies = ["jsonschema==4.26.0", "numpy==2.3.3"]
@@ -47,6 +47,9 @@ include-package-data = true
 ]
 "share/ehrdyn/paper" = [
     "expected/canonical_v2_five_task_manifest.json",
+]
+"share/ehrdyn/release/v2.3.0" = [
+    "release/v2.3.0/controlled_planner_returns.csv",
 ]
 "share/ehrdyn/world_model_entrant_example" = [
     "world_model_entrant_example/entrant.py",

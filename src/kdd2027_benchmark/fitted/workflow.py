@@ -223,8 +223,45 @@ def _fit_profile(
     )
 
 
+def _apply_ope_overrides(matched: dict[str, Any], ope_denominator: str | None, ope_episodes: int | None) -> dict[str, Any]:
+    """Override the OPE denominator and logged dataset size (EHRDyn 2.3.0 options)."""
+    if ope_denominator is None and ope_episodes is None:
+        return matched
+    matched = dict(matched)
+    ope = dict(matched["ope"])
+    if ope_denominator is not None:
+        if ope_denominator not in ("crossfit_stronger", "exact_behavior"):
+            raise ValueError(f"unsupported OPE denominator: {ope_denominator}")
+        ope["denominator"] = ope_denominator
+    if ope_episodes is not None:
+        if int(ope_episodes) < 2:
+            raise ValueError("OPE episodes per dataset must be at least 2")
+        ope["episodes_per_dataset"] = int(ope_episodes)
+    matched["ope"] = ope
+    return matched
+
+
+def _maybe_known_effect(simulator: LearnedSourceSimulator, name: str, known_effect: Any) -> LearnedSourceSimulator:
+    if known_effect is None:
+        return simulator
+    from .known_effect import known_effect_simulator
+
+    return known_effect_simulator(simulator, name, gamma=known_effect.gamma, delay=known_effect.delay, weights=known_effect.weights)
+
+
+def _known_effect_null_check(known_effect: Any, references: dict[str, float], task_name: str) -> bool | None:
+    """At gamma = 0 every policy must have the same direct reference (no action pathway)."""
+    if known_effect is None or known_effect.gamma != 0.0:
+        return None
+    values = list(references.values())
+    if max(values) - min(values) > 1e-12:
+        raise RuntimeError(f"known-effect null check failed for {task_name}")
+    return True
+
+
 def run_synthetic_smoke(
-    output: Path, reward_emission_mode: str | None = None
+    output: Path, reward_emission_mode: str | None = None, *, known_effect: Any = None,
+    ope_denominator: str | None = None, ope_episodes: int | None = None,
 ) -> dict[str, Any]:
     workflow = _load(WORKFLOW_CONFIG)
     matched = _load(MATCHED_CONFIG)
@@ -238,7 +275,7 @@ def run_synthetic_smoke(
     source["training"] = training
     source["hidden_dim"] = 8
     source["latent_dim"] = 8
-    matched = _effective_config(matched, pilot=True)
+    matched = _apply_ope_overrides(_effective_config(matched, pilot=True), ope_denominator, ope_episodes)
     emission_modes = {
         name: resolve_reward_emission_mode(workflow, name, reward_emission_mode)
         for name in matched["tasks"]
@@ -254,12 +291,13 @@ def run_synthetic_smoke(
             validation = _synthetic_role(task, 32, 28000 + task_index, "validation")
             fit = _fit_one(task, train, calibration, validation, source, 3408 + task_index, restricted / "checkpoints", device)
             profile = _fit_profile(task, fit, calibration, contract, workflow["rollout_profile"], device)
-            simulator = LearnedSourceSimulator(
+            simulator = _maybe_known_effect(LearnedSourceSimulator(
                 task, fit.components, rollout_profile=profile,
                 reward_emission_mode=emission_modes[name],
-            )
-            tasks.append(FrozenTask(name, task, simulator, profile, fit.checkpoint_sha256, "synthetic"))
+            ), name, known_effect)
+            tasks.append(FrozenTask(name, task, simulator, simulator.rollout_profile, fit.checkpoint_sha256, "synthetic"))
         policy_count = 0
+        null_checks: list[bool | None] = []
         estimator_count = 0
         direct_count = 0
         candidate_training_rows = 0
@@ -278,6 +316,7 @@ def run_synthetic_smoke(
             sensitivity_rows.append(sensitivity)
             policy_count += len(groups)
             direct, consistency, normalizer, references = direct_references(task, groups, matched, task_index)
+            null_checks.append(_known_effect_null_check(known_effect, references, task.name))
             if any(row["status"] != "pass" for row in consistency):
                 raise RuntimeError("synthetic direct-reference consistency failure")
             local_output = restricted / f"ope_{task.name}"
@@ -291,6 +330,10 @@ def run_synthetic_smoke(
         "synthetic": True,
         "tasks": len(tasks),
         "reward_emission_modes": emission_modes,
+        "known_effect": None if known_effect is None else known_effect.receipt(),
+        "known_effect_null_check": None if not null_checks or null_checks[0] is None else "pass",
+        "ope_denominator": matched.get("ope", {}).get("denominator"),
+        "ope_episodes_per_dataset": matched.get("ope", {}).get("episodes_per_dataset"),
         "matched_methods_per_task": len(SHARED_METHODS),
         "method_ids": list(SHARED_METHODS),
         "additional_fitted_methods_per_task": 0,
@@ -355,9 +398,9 @@ def train_credentialed(constructor_root: Path, restricted_root: Path, output: Pa
     return receipt
 
 
-def evaluate_credentialed(constructor_root: Path, restricted_root: Path, output: Path, device: str, pilot: bool, reward_emission_mode: str | None = None) -> dict[str, Any]:
+def evaluate_credentialed(constructor_root: Path, restricted_root: Path, output: Path, device: str, pilot: bool, reward_emission_mode: str | None = None, *, known_effect: Any = None, ope_denominator: str | None = None, ope_episodes: int | None = None) -> dict[str, Any]:
     workflow = _load(WORKFLOW_CONFIG)
-    matched = _effective_config(_load(MATCHED_CONFIG), pilot=pilot)
+    matched = _apply_ope_overrides(_effective_config(_load(MATCHED_CONFIG), pilot=pilot), ope_denominator, ope_episodes)
     emission_modes = {
         name: resolve_reward_emission_mode(workflow, name, reward_emission_mode)
         for name in matched["tasks"]
@@ -375,14 +418,15 @@ def evaluate_credentialed(constructor_root: Path, restricted_root: Path, output:
         training.update({"hidden_dim": int(source["hidden_dim"]), "latent_dim": int(source["latent_dim"])})
         components, _ = load_source_components(checkpoint, task, "gaussian_recurrent", selected_seed, int(source["hidden_dim"]), int(source["latent_dim"]), torch.device(device))
         profile = _profile_from_path(profile_path)
-        simulator = LearnedSourceSimulator(
+        simulator = _maybe_known_effect(LearnedSourceSimulator(
             task, components, rollout_profile=profile,
             reward_emission_mode=emission_modes[name],
-        )
-        tasks.append(FrozenTask(name, task, simulator, profile, _sha256(checkpoint), _sha256(profile_path)))
+        ), name, known_effect)
+        tasks.append(FrozenTask(name, task, simulator, simulator.rollout_profile, _sha256(checkpoint), _sha256(profile_path)))
     output.mkdir(parents=True, exist_ok=True)
     direct_count = 0
     ope_count = 0
+    null_checks: list[bool | None] = []
     candidate_training_rows = 0
     sensitivity_rows: list[dict[str, Any]] = []
     for task_index, task in enumerate(tasks):
@@ -398,6 +442,7 @@ def evaluate_credentialed(constructor_root: Path, restricted_root: Path, output:
         candidate_training_rows += len(candidates)
         sensitivity_rows.append(sensitivity)
         direct, consistency, normalizer, references = direct_references(task, groups, matched, task_index)
+        null_checks.append(_known_effect_null_check(known_effect, references, task.name))
         if any(row["status"] != "pass" for row in consistency):
             raise RuntimeError(f"direct-reference consistency failure for {task.name}")
         records, _, _ = evaluate_ope_datasets(task, groups, encoder, support, references, normalizer, matched, output / task.name, task_index)
@@ -408,6 +453,10 @@ def evaluate_credentialed(constructor_root: Path, restricted_root: Path, output:
         "status": "pass",
         "tasks": len(tasks),
         "reward_emission_modes": emission_modes,
+        "known_effect": None if known_effect is None else known_effect.receipt(),
+        "known_effect_null_check": None if not null_checks or null_checks[0] is None else "pass",
+        "ope_denominator": matched.get("ope", {}).get("denominator"),
+        "ope_episodes_per_dataset": matched.get("ope", {}).get("episodes_per_dataset"),
         "matched_methods_per_task": len(SHARED_METHODS),
         "method_ids": list(SHARED_METHODS),
         "severity_rule_included": False,

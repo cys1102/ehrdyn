@@ -13,6 +13,11 @@ RESOURCE_PREFIX = ("share", "ehrdyn")
 PACKAGE_SCHEMA_DIRECTORY = Path(__file__).resolve().parent / "package_schemas"
 EDITABLE_SOURCE_PATHS = {
     (
+        "release",
+        "v2.3.0",
+        "controlled_planner_returns.csv",
+    ): Path("release/v2.3.0/controlled_planner_returns.csv"),
+    (
         "configs",
         "full_benchmark",
         "kdd198_v2_generator_contract.json",

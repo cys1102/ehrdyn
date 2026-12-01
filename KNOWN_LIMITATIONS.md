@@ -32,3 +32,7 @@
   clinical review.
 - The benchmark does not establish clinical utility, causal benefit,
   deployment readiness, fairness, or cross-site generalization.
+
+## Known-effect scenarios and controlled headroom (2.3.0)
+
+The known effect is synthetic, so results under it are scenario analyses at a stated effect strength, not estimates of clinical treatment effects. The variant supports the observed regime only. Running it on real fitted simulators requires credentialed checkpoints, while public tests use synthetic fixtures. Controlled headroom is computed from released aggregate returns. Recomputing the true-model and learned planner returns requires the full controlled pipeline.
