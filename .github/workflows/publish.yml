@@ -1,0 +1,32 @@
+name: Publish to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (for example v2.4.0)"
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: astral-sh/setup-uv@v5
+      - name: Build
+        run: |
+          uv build
+          ls -l dist
+      - name: Check version matches tag
+        run: test -f "dist/ehrdyn_icu-${TAG#v}.tar.gz"
+        env:
+          TAG: ${{ inputs.tag }}
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+      - uses: pypa/gh-action-pypi-publish@release/v1
