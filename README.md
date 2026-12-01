@@ -86,9 +86,59 @@ ehrdyn-icu verify-checksums --root .
 git diff --check
 ```
 
-`ehrdyn-icu --version` and package metadata report `2.3.0`. The
+`ehrdyn-icu --version` and package metadata report `2.4.0`. The
 manuscript-facing workflow is documented
 in [PAPER_ARTIFACT.md](PAPER_ARTIFACT.md).
+
+## Quickstart
+
+```bash
+python -m pip install 'ehrdyn-icu[gym]==2.4.0'
+ehrdyn-icu export-offline-datasets --output offline-datasets --format npz \
+  --profiles sepsis --environment-seeds 171901
+```
+
+```python
+import ehrdyn
+import gymnasium as gym
+import numpy as np
+
+env = gym.make("ehrdyn/sepsis-v0", environment_seed=171901)
+obs, info = env.reset(seed=0)
+obs, reward, terminated, truncated, info = env.step(int(np.flatnonzero(info["action_mask"])[0]))
+dataset = ehrdyn.load_dataset("sepsis", 171901, path="offline-datasets")
+```
+
+The five IDs use `ehrdyn/<profile>-v0` for `sepsis`, `respiratory`, `shock`,
+`aki`, and `heart_failure`. The public environment seeds are 171901–171908.
+The default is 171901. The observation dict contains `observations`, `mask`,
+`recency`, `previous_action`, and `step`. Observations and recency use
+float32. Actions use the environment's discrete action space.
+`info["action_mask"]` marks supported actions. Unsupported actions raise
+`ValueError`. Early termination and the benchmark horizon both set
+`terminated=True`. The final observation has zero values, an empty mask,
+incremented recency, and the last action.
+
+Export defaults to NPZ and all 40 environments. Each environment has a
+128-episode training log, a 64-episode validation log, and eight 256-episode
+OPE logs. Use `--episodes` to cap each dataset for a smoke test. Changing the
+episode count changes the shape of the generator's random streams. The NPZ
+arrays retain padded rows and a `valid` mask. `load_dataset` defaults to
+`role="train"`. Select other logs with `role="validation"` or `role="ope"`
+and `dataset_index=0` through `7`.
+
+For `--format minari`, install `ehrdyn-icu[datasets]`, which includes Minari
+with HDF5 support and Pillow. The loader returns a `MinariDataset`. Minari episodes
+store valid transitions and a final observation with an empty mask. The
+generator's next-observation proxies and logging probabilities are in
+`episode.infos` at index `t + 1` for action `t`.
+
+The train and validation seeds come from
+[`kdd267_controlled._build_groups`](src/kdd2027_benchmark/kdd267_controlled.py).
+The OPE seeds come from
+[`full_suite.dataset_seed`](src/kdd2027_benchmark/full_suite.py), as used by
+`run_full_ope`. The [quickstart notebook](notebooks/quickstart.ipynb) uses
+NumPy and Gymnasium. Notebook tooling is installed separately.
 
 ## Credentialed MIMIC-IV construction
 

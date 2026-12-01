@@ -336,6 +336,19 @@ def build_parser() -> argparse.ArgumentParser:
     _ = controlled_smoke.add_argument("--environment-seed", type=int, default=171901)
     _ = controlled_smoke.add_argument("--seed", type=int, default=3408)
     _ = controlled_smoke.add_argument("--output", type=Path, required=True)
+    from .full_suite import ENVIRONMENT_SEEDS, PROFILES
+
+    offline = commands.add_parser(
+        "export-offline-datasets",
+        help="Export public controlled behavior logs for offline learning and OPE.",
+    )
+    _ = offline.add_argument("--output", type=Path, required=True)
+    _ = offline.add_argument("--format", dest="dataset_format", choices=("minari", "npz"), default="npz")
+    _ = offline.add_argument("--profiles", nargs="+", choices=PROFILES, default=PROFILES)
+    _ = offline.add_argument(
+        "--environment-seeds", nargs="+", type=int, choices=ENVIRONMENT_SEEDS, default=ENVIRONMENT_SEEDS
+    )
+    _ = offline.add_argument("--episodes", type=int, default=None, help="Cap episodes per dataset.")
     return parser
 
 
@@ -467,6 +480,17 @@ def _dispatch(args: CliArgs) -> int:
         _print_json(dynamics_headroom(args.returns or released_returns_path()))
     elif args.command == "method-inventory":
         _print_json(inventory_receipt())
+    elif args.command == "export-offline-datasets":
+        from .offline_datasets import export_offline_datasets
+
+        try:
+            receipt = export_offline_datasets(
+                args.output, format=args.dataset_format, profiles=args.profiles,
+                environment_seeds=args.environment_seeds, episodes=args.episodes,
+            )
+        except (ValueError, ImportError, OSError) as error:
+            raise ReleaseContractError(str(error)) from error
+        _print_json(receipt)
     elif args.command == "controlled-21-method-smoke":
         from .kdd267_controlled import run_controlled_21_method_smoke
 

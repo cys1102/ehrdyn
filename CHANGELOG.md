@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.0
+
+- Register five Gymnasium IDs for the 40 public controlled environments.
+- Export public train, validation, and OPE behavior logs to NPZ or Minari.
+  The `datasets` extra installs Minari with HDF5 support and Pillow.
+- Add a CPU quickstart notebook with an offline behavior cloning example.
+- Add package metadata for wheel and source distribution builds.
+
 ## 2.3.0
 
 The EHR-fitted simulators now offer a known-effect variant in `kdd2027_benchmark.fitted.known_effect`. It replaces every action input to the frozen transition model and reward/outcome head, including action history, with the calibrated action marginal. Natural history and rewards therefore carry no action association. The only action pathway is a specified effect added to the standardized state update. This effect is a benchmark specification, not an estimate of a clinical treatment effect.
