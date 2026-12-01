@@ -1,46 +1,36 @@
 # Public entrant method cards
 
-These reference implementations exercise the public interfaces. They
-are not the restricted-data models used for manuscript evidence.
+These cards describe EHRDyn’s public reference implementations for ML researchers who want to check how the benchmark’s public interfaces work. The code calls a submitted model or policy an **entrant**.
 
-The implementations below remain `smoke_only`. The isolated
-`history_softmax_reference` policy and `locf_gaussian_reference` transition
-component test protocol conformance. Neither is presented as a manuscript
-baseline or an authoritative reproduction of an external method.
+All implementations below are marked `smoke_only`, meaning they are for quick checks. The paper’s evidence comes from separate models that use restricted data.
 
 ## Behavior cloning
 
-`behavior_cloning` estimates a categorical action distribution from synthetic
-logged context/action counts with one pseudocount on each supported action. It
-observes emitted values, masks, recency, and the preceding action only.
+`behavior_cloning` counts how often each action was logged in each context in synthetic data. It adds one pseudocount for each supported action and uses the resulting counts to estimate a categorical action distribution. It sees only the values emitted by the environment, masks, recency, and the preceding action.
 
-## Tabular component model plus H4
+## Tabular component model with H4 planning
 
-`tabular_component_plus_h4` estimates context/action rewards and next contexts
-from synthetic logged data. Its H4 categorical CEM planner uses three updates,
-64 action-sequence candidates per update, eight elites, smoothing 0.2, a
-support mask at every step, and receding-horizon execution of the first action.
-It is a public interface baseline, not a clinical policy or an official
-implementation of a named external simulator method.
+`tabular_component_plus_h4` uses synthetic logged data to estimate rewards and next contexts for each context and action. Its H4 planner uses the categorical cross-entropy method (CEM).
 
-## Repeated-dataset OPE smoke
+- It makes three updates and considers 64 candidate action sequences per update.
+- It uses the eight highest-scoring candidates to update the distribution, with a smoothing value of 0.2.
+- It applies a mask at every step to limit choices to supported actions.
+- It takes only the first action from the plan, then plans again.
 
-The bounded scorer exposes IS, WIS, CWPDIS, DR, WDR, and FQE. Behavior and
-return nuisance tables are refit for every independent synthetic dataset and
-inside every bootstrap resample. The smoke is an implementation check rather
-than a scientific result.
+This method serves as a baseline for the public interface. It must not be treated as a clinical policy or as the official implementation of a named external simulator method.
 
-## History-softmax conformance policy
+## Quick off-policy evaluation test on repeated synthetic datasets
 
-`history_softmax_reference` consumes only values, masks, recency, past action,
-and step through the isolated JSONL protocol. It returns a complete supported
-categorical distribution. It is deterministic and has no fitting stage, so it
-is a conformance policy rather than a reconstructed behavior-cloning
-checkpoint.
+The bounded scorer provides six off-policy evaluation (OPE) estimators: IS, WIS, CWPDIS, DR, WDR, and FQE. It refits the tables used to estimate behavior and returns for every independent synthetic dataset and within every bootstrap resample. Use this test only to check the implementation. Its output cannot support scientific claims.
 
-## LOCF Gaussian component
+## Policy and transition model checks
 
-`locf_gaussian_reference` emits a point mean and positive predictive scale from
-observable history. It does not emit reward or termination components. H1/H4/H8
-planning is therefore structural NA; the evaluator does not attach arbitrary
-P/R/T heads.
+`history_softmax_reference` and `locf_gaussian_reference` check whether the implementations follow the required input and output rules. Neither serves as a baseline for the paper or as an authoritative reproduction of an external method.
+
+### History-softmax policy
+
+`history_softmax_reference` receives inputs through the isolated JSON Lines (JSONL) interface. It uses only values, masks, recency, past action, and step. It returns a categorical probability distribution over all supported actions. The policy is deterministic and requires no fitting. Its purpose is to check the interface. It does not reconstruct a saved behavior-cloning model.
+
+### LOCF Gaussian transition model
+
+`locf_gaussian_reference` uses observable history to return a point estimate of the mean and a positive predictive scale. It provides no reward or episode-ending predictions, so planning at horizons H1, H4, and H8 is inapplicable by design (NA). The evaluator does not attach arbitrary prediction components for transitions, rewards, or episode endings (`P/R/T`).

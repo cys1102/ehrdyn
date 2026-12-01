@@ -1,10 +1,10 @@
 # Controlled-environment quickstart
 
-Use `ehrdyn-icu generate-full-suite` with the released manifest and keep generated
-results in a caller-owned output directory.
+This guide is for ML researchers who want to list EHRDyn’s controlled environment definitions and run a quick test on synthetic data.
 
-The nonclinical smoke exercises the shared 21-method order and six-estimator
-OPE path:
+Use `ehrdyn-icu generate-full-suite` with the released manifest, which lists the environment definitions. Save the generated results in an output directory you control.
+
+The quick test runs the 21 methods in the same fixed order used by the benchmark and runs all six off-policy evaluation (OPE) estimators.
 
 ```bash
 ehrdyn-icu controlled-21-method-smoke \
@@ -13,5 +13,4 @@ ehrdyn-icu controlled-21-method-smoke \
   --output build/ehrdyn-controlled-smoke.json
 ```
 
-The controlled OPE inventory contains the same 21 methods and no severity
-policy. The smoke proves executable capability only.
+OPE in the controlled environments uses the same 21 methods and excludes the severity policy. The quick test only checks that the methods and estimators run.

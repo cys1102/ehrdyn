@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.3
+
+- Rewrote 24 user-facing documents in plain language, following the approach used for the README in 2.4.2.
+- Rewrote the top-level guides, `docs/` quickstarts, `entrant/` submission documents, and example READMEs, preserving all commands, paths, field names, numbers, and requirements.
+
 ## 2.4.2
 
 - Rewrote the README in plain language, starting with the quickstart and results before covering datasets, model and policy submission, OPE, credentialed MIMIC-IV sections, known-effect simulators, and tests.

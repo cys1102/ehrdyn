@@ -68,7 +68,7 @@ The 40 controlled environments are public and intended for development. There is
 Install the Gymnasium extra and export logs for one environment.
 
 ```bash
-python -m pip install 'ehrdyn-icu[gym]==2.4.2'
+python -m pip install 'ehrdyn-icu[gym]==2.4.3'
 ehrdyn-icu export-offline-datasets --output offline-datasets --format npz \
   --profiles sepsis --environment-seeds 171901
 ```
@@ -261,7 +261,7 @@ ehrdyn-icu evaluate-world-model-smoke \
   --episodes 8
 ```
 
-`ehrdyn-icu --version` and the package metadata report `2.4.2`.
+`ehrdyn-icu --version` and the package metadata report `2.4.3`.
 
 `validate-paper-tasks` checks the five task definitions used by default for the paper. The seven JSON files in `configs/tasks/` preserve older definitions of how actions are grouped for compatibility. Check them explicitly with the following command.
 

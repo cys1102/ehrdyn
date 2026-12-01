@@ -1,17 +1,20 @@
-# Shared 21-Method Quickstart
+# Shared 21-method quickstart
 
-The canonical inventory is available without MIMIC access:
+This guide shows ML researchers how to list EHRDyn’s 21 methods and run quick tests on synthetic or constructed nonclinical data.
+
+## List the 21 methods
+
+You can get the official method list without MIMIC-IV access.
 
 ```bash
 ehrdyn-icu method-inventory
 ```
 
-Its `method_ids`, `fitted_method_ids`, `controlled_method_ids`, and
-`controlled_ope_policy_ids` arrays are identical and ordered. Each contains 21
-entries. Any missing, duplicate, reordered, unknown, or severity method fails
-closed.
+The command returns four arrays: `method_ids`, `fitted_method_ids`, `controlled_method_ids`, and `controlled_ope_policy_ids`. Each contains the same 21 entries in the same order. The checks must stop with an error if any entry is missing, duplicated, out of order, or unknown, or if any entry is a severity method.
 
-Install the fitted extra before executing the XQL and Dreamer adapters:
+## Run the quick tests
+
+You must install the fitted dependency group before running the code for XQL and Dreamer.
 
 ```bash
 python -m pip install '.[fitted]'
@@ -23,19 +26,16 @@ ehrdyn-icu controlled-21-method-smoke \
   --output build/ehrdyn-controlled-smoke.json
 ```
 
-Both commands execute discrete XQL and compact Dreamer V1--V3 with training
-seeds 3408, 3411, and 3414. The primary Dreamer interface emits sampled actor
-probabilities. Dreamer V2 mode is exercised and reported only as a development
-sensitivity; it is not another method.
+Both tests run discrete XQL and compact versions of Dreamer V1 to V3 with training seeds 3408, 3411, and 3414. The main Dreamer interface outputs sampled action probabilities from the actor. The tests run and report Dreamer V2 mode only to check how that setting affects results during development. It must be kept out of the method count.
 
-The controlled smoke executes the released model-free adapters, transition
-fits, and HGB/policy helpers. All seven transition-model specifications use the
-same sequence-CEM planner: horizon 4, 64 candidates, three iterations, eight
-elites, 0.2 smoothing, a support mask at every step, and first-action-only
-execution.
+## What the controlled test runs
 
-The smokes use synthetic or constructed nonclinical data and omit scientific
-return and OPE tables. They test execution, ordering, probability validity,
-six-estimator coverage, and deterministic source identity. They do not support
-algorithm-family superiority, clinical policy value, treatment effects, or
-external validation.
+The controlled test runs the released implementations of the model-free methods, fits transition models, and runs the HGB and policy support code.
+
+All seven transition-model specifications use the same planner. It uses the cross-entropy method (CEM) to search over action sequences. The planning horizon is 4 steps. The planner uses 64 candidates, three iterations, and the eight best candidates as elites. It uses 0.2 smoothing and masks out unsupported actions at every step. It executes only the first action in the chosen sequence.
+
+## What the tests can show
+
+The tests use synthetic or constructed nonclinical data. They check that the code runs, the methods appear in the required order, the probabilities are valid, all six off-policy evaluation (OPE) estimators are covered, and the same source gets the same identifier each time.
+
+The outputs omit scientific return and OPE tables. Do not use these tests to claim that one family of algorithms is better than another, assess clinical policy value, draw conclusions about treatment effects, or claim external validation.

@@ -1,9 +1,10 @@
 # OPE quickstart
 
-EHRDyn includes IS, WIS, CWPDIS, DR, WDR, and FQE under the frozen
-complete-episode refit/bootstrap contract. The public controlled smoke and
-synthetic fitted smoke execute all six implementations against the shared
-21-policy inventory:
+This guide is for ML researchers who want to try off-policy evaluation (OPE) in EHRDyn. OPE estimates a policy’s return from logged experience.
+
+## Run quick tests on synthetic data
+
+The quick test in a public controlled environment and the quick test for the fitted simulator both use synthetic data. Each runs all six built-in OPE estimators on the same set of 21 policies.
 
 ```bash
 python -m pip install '.[fitted]'
@@ -15,11 +16,12 @@ ehrdyn-icu controlled-21-method-smoke \
   --output build/ehrdyn-controlled-smoke.json
 ```
 
-The credentialed fitted route uses the same estimator identities with
-caller-owned generated data. The current release provides these six versioned
-implementations rather than an isolated external-estimator subprocess
-interface.
+## Estimators and data
 
-Interpret fitted-simulator return as model-implied scenario evidence and
-controlled-environment return as a synthetic reference. Neither is a clinical
-policy value or causal effect.
+The six versioned estimators are IS, WIS, CWPDIS, DR, WDR, and FQE. They follow fixed rules for refitting and bootstrap resampling that use complete episodes. The fitted simulator workflow that requires credentials uses the same six estimators with generated data owned by whoever runs the workflow.
+
+The current release has no interface for running an external estimator in a separate, isolated process.
+
+## Interpret the returns
+
+A return from a fitted simulator shows what the fitted model predicts under the simulated scenario. A return from a controlled environment serves as a synthetic reference. Do not interpret either return as a clinical policy value or a causal effect.

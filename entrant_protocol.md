@@ -1,28 +1,36 @@
-# Entrant Protocol
+# Entrant protocol
 
-The compatibility schema `kdd215.entrant.v1` defines entrant declarations and
-a persistent newline-delimited JSON subprocess protocol
-(`kdd215.runtime.v1`). Entrant code is not imported by
-the evaluator. On Linux the evaluator requires Bubblewrap, removes network
-access, mounts the entrant read-only, provides a private working directory, and
-applies CPU, address-space, file-size, descriptor, output, and response-time
-limits. Standard output is protocol-only; bounded standard error is retained as
-a failure diagnostic.
+This guide is for researchers submitting a model or policy to EHRDyn. It explains how the evaluator runs submissions, what it sends them, and what they must return.
 
-Each request contains `operation`, deterministic `seed`, and `payload`.
-`predict_policy` receives only the current observable-history channels: emitted
-values, masks, recency, previous action, step, public task metadata, action
-count, and supported-action indices. It returns a complete `probabilities`
-matrix. Every row must be finite, nonnegative, normalized within `1e-8`, and put
-zero mass on unsupported actions.
+## How the evaluator runs a submission
 
-`predict_component` receives the same history/action interface. A transition
-entrant returns `mean`; probabilistic entrants additionally return strictly
-positive `scale`. A `complete_prt` declaration is accepted for planning only
-when transition, reward, and termination responses all pass their contracts.
-Transition-only entrants are structurally unavailable for H1/H4/H8 planning;
-the evaluator never invents reward, termination, or uncertainty outputs.
+The code calls a submitted model or policy an **entrant**. The `kdd215.entrant.v1` compatibility schema defines how to describe a submission and specifies the `kdd215.runtime.v1` format for exchanging messages. The evaluator keeps the submission running in a separate process and exchanges one JSON message per line. The evaluator does not import the submitted code.
 
-Seeds are inputs, not access capabilities. Entrants never receive latent state,
-latent subtype, generator parameters, final environment seeds as a training
-role, true values, final returns, another entrant, or privileged references.
+On Linux, the evaluator requires Bubblewrap. It blocks network access, mounts the submission read-only, and gives it a private working directory. It limits CPU use, address space, file size, the number of open file descriptors, output size, and response time.
+
+The submission must use standard output only for protocol messages. The evaluator keeps a limited amount of standard error output to help diagnose failures.
+
+## What the evaluator sends
+
+Every request contains `operation`, a deterministic `seed`, and `payload`.
+
+For `predict_policy` and `predict_component`, the evaluator sends only the following information about the observable history and available actions:
+
+- Values emitted by the environment, masks, and recency
+- Previous action and current step
+- Public task metadata
+- Number of actions and indices of supported actions
+
+## What a submission returns
+
+`predict_policy` must return a complete `probabilities` matrix. Each row must contain only finite, nonnegative values, sum to 1 within `1e-8`, and assign zero probability to unsupported actions.
+
+For `predict_component`, a transition model must return `mean`. A probabilistic transition model must also return a strictly positive `scale`.
+
+The evaluator accepts a `complete_prt` declaration for planning only if the transition, reward, and termination responses all meet their respective requirements. A submission that predicts only transitions cannot be used for H1/H4/H8 planning. The evaluator never supplies missing reward, termination, or uncertainty outputs.
+
+## What submissions cannot access
+
+Seeds serve only as inputs. They do not grant access to anything.
+
+The evaluator never gives a submission hidden state (latent state), hidden subtype (latent subtype), generator parameters, true values, final returns, another submission, or privileged references. It never provides final environment seeds as training inputs.

@@ -1,11 +1,16 @@
-# Recursive Controlled-Environment World-Model Entrant
+# Recursive world-model submissions for controlled environments
 
-EHRDyn exposes a typed subprocess API for point, independent-
-Gaussian, and Gaussian-ensemble recursive transition models. Entrants receive
-only observations, masks, recency, previous actions, proposed action sequences,
-and public task metadata.
+This guide shows ML researchers how to test a world model in EHRDyn’s public controlled environments and read the results. The code calls a submitted model an **entrant**.
 
-## Quickstart
+## What models can receive and predict
+
+A recursive transition model predicts what happens next and uses its predictions to look further ahead. EHRDyn runs submitted models in separate subprocesses and defines the data types for inputs and outputs. It supports point predictions, independent-Gaussian predictions, and Gaussian-ensemble predictions.
+
+Models receive only observations, masks, recency, previous actions, proposed action sequences, and public task metadata.
+
+All 40 simulation mechanisms were created for public development use. Use this workflow only for nonclinical simulation research. Do not use it to reconstruct EHRs, analyze treatment effects, or evaluate clinical policies.
+
+## Run a quick test on synthetic data
 
 ```bash
 python -m venv .venv
@@ -19,7 +24,7 @@ ehrdyn-icu evaluate-world-model-smoke \
   --output build/world-model-smoke --episodes 8
 ```
 
-## Full 40-environment validation
+## Run the full validation across 40 environments
 
 ```bash
 ehrdyn-icu evaluate-world-model-full \
@@ -32,25 +37,25 @@ ehrdyn-icu evaluate-world-model-full \
   --workers 4
 ```
 
-The full run emits 40 checkpoint receipts, 440 common-origin recursive horizon
-rows, 40 full-episode direct-return rows, and 240 environment-estimator OPE
-summary rows. The primary OPE contract refits the cross-fitted denominator and
-nuisance dynamics within each of 64 independent 256-episode datasets.
+The full run writes the following outputs.
 
-## Metrics and planning
+- 40 checkpoint records.
+- 440 rows for recursive forecasts at different horizons that share a starting point.
+- 40 rows for returns measured directly over full simulator episodes.
+- 240 summary rows for off-policy evaluation (OPE), grouped by environment and estimator.
 
-- RMSE and MAE are computed on observed target cells.
-- Gaussian NLL and CRPS use the entrant-emitted predictive scale.
-- Cov50/80/90/95 and corresponding widths use central Gaussian intervals.
-- MACE is the mean absolute coverage error over the four frozen nominal levels.
-- Risk--coverage area uses the frozen 0.1 through 1.0 retention grid.
-- `H4` means planning lookahead only. Every selected first action is evaluated
-  over the full simulator episode.
-- H4 uses 64 categorical action sequences, three iterations, eight elites,
-  smoothing 0.2, support masking, and first-action execution.
-- OPE reports IS, WIS, CWPDIS, DR, WDR, and FQE. Extreme but finite estimates
-  are retained rather than filtered.
+## How forecast metrics are calculated
 
-All 40 mechanisms are constructed public development assets. This workflow is
-not an EHR reconstruction, treatment-effect analysis, or clinical policy
-evaluation.
+- RMSE and MAE use only observed target values.
+- Gaussian NLL and CRPS use the predictive scale reported by the submitted model.
+- Cov50/80/90/95 and their corresponding widths use central Gaussian prediction intervals.
+- MACE is the mean absolute coverage error across the four fixed nominal coverage levels.
+- The area under the risk-coverage curve uses fixed retention levels from 0.1 through 1.0.
+
+## How planning and return evaluation work
+
+`H4` means the planner looks ahead four steps. The benchmark evaluates every selected first action over the full simulator episode.
+
+H4 uses 64 sequences of categorical actions, three iterations, eight top-ranked sequences per iteration, and a smoothing value of 0.2. It masks unsupported actions and executes only the first action of the selected sequence.
+
+The main OPE procedure refits the cross-fitted action-probability denominator and the auxiliary dynamics model separately within each of the 64 independent datasets. Each dataset contains 256 episodes. OPE reports IS, WIS, CWPDIS, DR, WDR, and FQE. It keeps extreme estimates as long as they are finite.

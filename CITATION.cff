@@ -3,7 +3,7 @@ message: "If you use this repository, please cite the accompanying paper."
 title: "EHRDyn: A Benchmark for Offline Reinforcement Learning from EHRs with Complementary Simulators"
 type: software
 date-released: 2026-12-01
-version: 2.4.2
+version: 2.4.3
 license: MIT
 authors:
   - family-names: Chung

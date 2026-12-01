@@ -1,16 +1,8 @@
 # Canonical-v2 credentialed EHR component scorer
 
-The v2.0.0 scorer evaluates prediction components locally without transmitting
-credentialed data. Its frozen identities are:
+The EHRDyn v2.0.0 component scorer evaluates predictions locally without sending credentialed electronic health record (EHR) data. This guide is for ML researchers who want to run the scorer and understand its results.
 
-- benchmark: `ehrdyn-icu-canonical-v2.0.0`;
-- evaluator: `ehr-component-scorer-v2.0.0`;
-- feature interface: 33 ordered SAFE forecasting features;
-- tasks: sepsis, respiratory support, shock, AKI, and heart failure;
-- four-hour decisions with task-bounded recursive horizons of at most 10 or 11
-  steps.
-
-## Local command
+## Run the scorer locally
 
 ```bash
 python -m venv .venv
@@ -21,30 +13,44 @@ ehrdyn-icu score-ehr-components \
   --output /tmp/ehrdyn_ehr_component_score.json
 ```
 
-Without `--submission`, the command uses the released synthetic example. Pass
-`--submission <local-document>` to score a local document conforming to
-`schemas/ehr_component_submission.schema.json`. The scorer validates the full
-33-feature record, task action range, horizon, prediction form, termination
-probability, behavior denominator, and target probability. It writes only the
-aggregate document defined by `schemas/ehr_component_result.schema.json`.
+Without `--submission`, the command uses the released synthetic example. Pass `--submission <local-document>` to score your own local document. The document must follow `schemas/ehr_component_submission.schema.json`.
 
-Point submissions receive Structural N/A for CRPS, intervals, calibration, and
-risk-coverage. Independent-Gaussian and Gaussian-ensemble submissions receive
-Gaussian CRPS, empirical 50/80/90/95 percent coverage, interval width, MACE,
-and risk-coverage area. Ensemble uncertainty combines mean within-member
-variance and between-member mean variance.
+The scorer checks the full 33-feature record, the task’s allowed action range, the number of steps in the forecast, and the prediction format. It also checks the probability that the episode ends (termination probability), the probability used in the denominator for the logged action (behavior denominator), and the probability under the policy being evaluated (target probability).
 
-Termination metrics use the frozen local termination labels and submitted
-probabilities. Support, overlap, behavior-denominator NLL, importance-weight
-ESS, and unsupported target mass are retrospective diagnostics only. Real-EHR
-cells below 100 distinct subjects or 100 episodes suppress those diagnostics.
+The scorer writes only the aggregate result defined by `schemas/ehr_component_result.schema.json`.
 
-## Privacy boundary
+## Keep data private
 
-Do not put identifiers, exact times, free text, split membership, trajectories,
-raw rows, credentials, or local paths in a submission intended for sharing.
-Run the scorer inside the authorized environment and share only the
-schema-valid aggregate result after privacy review.
+Run the scorer inside the authorized environment. Share only the aggregate result, and only after it passes privacy review and meets the result schema.
 
-Planning, direct return, known policy value, causal effect, treatment benefit,
-clinical utility, and deployment are not provided by this scorer.
+Do not include identifiers, exact times, free text, data split membership, trajectories, raw rows, credentials, or local paths in any submission you intend to share.
+
+## Read the results
+
+| Prediction type | What the scorer reports |
+| --- | --- |
+| Point predictions | The scorer marks CRPS, prediction intervals, calibration, and risk-coverage as `Structural N/A` because these metrics do not apply to point predictions. |
+| Independent-Gaussian and Gaussian-ensemble predictions | The scorer reports Gaussian CRPS, empirical coverage at 50%, 80%, 90%, and 95%, interval width, MACE, and area under the risk-coverage curve. |
+
+For an ensemble, the scorer combines the average variance within each member with the variance across the members’ predicted means.
+
+To score episode endings, the scorer uses the fixed local termination labels and the submitted termination probabilities.
+
+The following metrics are only for diagnosing the logged data after the fact:
+
+- Action support and overlap
+- Negative log-likelihood (NLL) for the behavior denominator
+- Effective sample size (ESS) of the importance weights
+- Total probability the policy being evaluated assigns to unsupported actions (unsupported target mass)
+
+For each group of results based on real EHRs, the scorer withholds these diagnostics if the group has fewer than 100 distinct patients or fewer than 100 episodes.
+
+Use the results for component scoring only. The scorer provides no planning, direct measurement of return, or known policy value. Its results cannot establish causal effects, treatment benefit, or clinical utility, or support deployment.
+
+## Fixed benchmark settings
+
+- The benchmark is `ehrdyn-icu-canonical-v2.0.0`.
+- The evaluator is `ehr-component-scorer-v2.0.0`.
+- Each record contains 33 SAFE forecasting features in a fixed order.
+- The five tasks are sepsis, respiratory support, shock, acute kidney injury (AKI), and heart failure.
+- Decisions occur every four hours. When predictions are fed back in to forecast later steps, the task limits the forecast to at most 10 or 11 steps.
