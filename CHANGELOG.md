@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.1
+
+- Rewrote the README opening for new readers. It now leads with installation from PyPI, a Gymnasium example, and results.
+- Made README links absolute so they work on PyPI.
+- Updated the notebook to install from PyPI.
+- Added a GitHub Actions workflow that publishes releases to PyPI.
+- Code, environments, and results are unchanged.
+
 ## 2.4.0
 
 - Register five Gymnasium IDs for the 40 public controlled environments.

@@ -1,30 +1,72 @@
 # EHRDyn
 
-EHRDyn is a benchmark for evaluating offline reinforcement learning from
-electronic health records (EHRs). It aligns five MIMIC-IV task contracts across
-credentialed EHR dynamics and support diagnostics, frozen EHR-fitted
-observational simulators, and 40 public controlled environments. These
-complementary surfaces test transition models, policies, world models, and
-off-policy evaluation (OPE) estimators without treating simulator returns as
-clinical counterfactual truth.
+EHRDyn is a benchmark for offline reinforcement learning (RL) from electronic health records (EHRs). It measures the returns of policies learned from logged intensive care data by running them in simulators, since the records contain no outcomes for policies that were never tried.
 
-The shared simulator suite contains 21 policy specifications and six OPE
-estimators. The fitted and controlled surfaces use the same method order;
-severity rules are not part of either inventory. Discrete XQL and the compact
-Dreamer V1--V3 implementations are benchmark adaptations, not official
-reproductions of the original systems.
+[Website and leaderboard](https://ehrdyn.github.io) · [Colab quickstart](https://colab.research.google.com/github/cys1102/ehrdyn/blob/main/notebooks/quickstart.ipynb) · [PyPI](https://pypi.org/project/ehrdyn-icu/)
 
-The repository and benchmark display name is EHRDyn. The Python package and
-command-line interface retain the compatibility name `ehrdyn-icu`.
+## What's inside
+
+- Five MIMIC-IV intensive care tasks cover sepsis, respiratory support, shock, acute kidney injury, and heart-failure decongestion. Each has a simulator fitted to the records and requires credentialed MIMIC-IV access.
+- The 40 public controlled environments have known dynamics and require no credentials.
+- The benchmark evaluates 21 policy specifications and six OPE estimators. It reports measured returns, forecast accuracy, and off-policy evaluation (OPE) estimates side by side.
+
+## Who it's for
+
+- **Offline RL researchers** can compare methods by measured return.
+- **World-model and forecasting researchers** can check whether better forecasts lead to better planning.
+- **OPE researchers** can compare estimated returns with measured returns.
+- **Healthcare ML researchers** can see what evaluation based on records can and cannot tell them about a policy.
+
+## Quickstart
+
+Install EHRDyn with Gymnasium support from PyPI.
+
+```bash
+pip install "ehrdyn-icu[gym]"
+```
+
+Run one step in the public sepsis environment.
+
+```python
+import ehrdyn
+import gymnasium as gym
+
+env = gym.make("ehrdyn/sepsis-v0", environment_seed=171901)
+obs, info = env.reset(seed=0)
+action = int(info["action_mask"].nonzero()[0][0])  # first supported action
+obs, reward, terminated, truncated, info = env.step(action)
+```
+
+Export offline datasets with `ehrdyn-icu export-offline-datasets` and load them with `ehrdyn.load_dataset` as described under “Gymnasium environments and offline datasets” below, or train a small behavior-cloning policy on CPU in seconds with the [Colab notebook](https://colab.research.google.com/github/cys1102/ehrdyn/blob/main/notebooks/quickstart.ipynb).
+
+## Main results
+
+These results come from simulations. In each environment, we rescale returns so the worst of four simple fixed rules has a return of 0 and the best has a return of 1. Each method’s score below is its rescaled return minus the best fixed rule’s rescaled return. A score of 0 means the method did no better than the best fixed rule. In the controlled environments, the best fixed rule always chooses the lowest treatment intensity.
+
+- Across 40 public controlled environments, planners using the six learned world models scored +0.070 to +0.095. The persistence planner assumes the patient state stays the same and scored +0.091. The same planner scored +0.318 when given the true simulator dynamics.
+- Discrete BCQ scored -0.178 in the controlled environments. The other model-free methods and Dreamer V3 also scored below 0.
+- We ran the simulators fitted to MIMIC-IV in two settings. One used the standard setup. In the other, actions were given a stronger, specified effect on the simulated state. A method counts as clearly above the best fixed rule if its 95% interval lies entirely above zero. In the standard setting, no method met that criterion. The persistence planner had the highest score at +0.147 [-0.003, +0.297]. In the stronger-effect setting, 7 methods met the criterion. The single-Gaussian GRU-D planner led at +0.448 [0.364, 0.533].
+- No off-policy evaluation (OPE) estimator was best at all three tasks at once. The tasks were keeping error low, producing intervals that contain the true value, and ranking policies correctly.
+
+The 21 policy specifications were:
+
+- **Four fixed rules:** behavior policy, supported random, minimum action, and maximum action.
+- **Seven model-free methods:** behavior cloning, Decision Transformer, Discrete BCQ, Discrete CQL, Discrete IQL, a count-blend adapter, and XQL.
+- **Seven world-model planners:** persistence and six learned models (HGB residual, deterministic GRU-D, Causal Transformer, categorical RSSM, single-Gaussian GRU-D, and Gaussian ensemble).
+- **Three Dreamer versions:** Dreamer V1 to V3.
+
+See the [full leaderboard](https://ehrdyn.github.io).
+
+The package and command-line tool are named `ehrdyn-icu`, and the import names are `ehrdyn` and `kdd2027_benchmark`.
 
 ## Benchmark surfaces
 
 | Surface | Access | Evaluated object or submission | Evaluation reference | Start here |
 | --- | --- | --- | --- | --- |
-| EHR dynamics and support | Credentialed MIMIC-IV v3.1 | Transition-prediction submission | Recorded next observations and logged trajectories | [MIMIC access](MIMIC_ACCESS.md), [component scorer](EHR_COMPONENT_SCORER.md) |
-| EHR-fitted simulator | Credentialed full workflow; public synthetic smoke | Named policy or candidate transition implementation | Direct return in a frozen fitted observational simulator | [Paper artifact](PAPER_ARTIFACT.md) |
-| Controlled policy evaluation | Public | Policy or world-model entrant | Direct return in a frozen synthetic mechanism | [World-model entrant](RECURSIVE_WORLD_MODEL_ENTRANT.md) |
-| Simulator OPE | Public controlled workflow; credentialed fitted workflow; public smoke | Six included OPE implementations | Direct simulator return for each fixed policy | [OPE contract](OPE_CONTRACT.md) |
+| EHR dynamics and support | Credentialed MIMIC-IV v3.1 | Transition-prediction submission | Recorded next observations and logged trajectories | [MIMIC access](https://github.com/cys1102/ehrdyn/blob/main/MIMIC_ACCESS.md), [component scorer](https://github.com/cys1102/ehrdyn/blob/main/EHR_COMPONENT_SCORER.md) |
+| EHR-fitted simulator | Credentialed full workflow; public synthetic smoke | Named policy or candidate transition implementation | Direct return in a frozen fitted observational simulator | [Paper artifact](https://github.com/cys1102/ehrdyn/blob/main/PAPER_ARTIFACT.md) |
+| Controlled policy evaluation | Public | Policy or world-model entrant | Direct return in a frozen synthetic mechanism | [World-model entrant](https://github.com/cys1102/ehrdyn/blob/main/RECURSIVE_WORLD_MODEL_ENTRANT.md) |
+| Simulator OPE | Public controlled workflow; credentialed fitted workflow; public smoke | Six included OPE implementations | Direct simulator return for each fixed policy | [OPE contract](https://github.com/cys1102/ehrdyn/blob/main/OPE_CONTRACT.md) |
 
 EHRDyn reports a multi-metric profile rather than one composite score. The
 current controlled environments are public development assets, not a hidden
@@ -86,14 +128,14 @@ ehrdyn-icu verify-checksums --root .
 git diff --check
 ```
 
-`ehrdyn-icu --version` and package metadata report `2.4.0`. The
+`ehrdyn-icu --version` and package metadata report `2.4.1`. The
 manuscript-facing workflow is documented
-in [PAPER_ARTIFACT.md](PAPER_ARTIFACT.md).
+in [PAPER_ARTIFACT.md](https://github.com/cys1102/ehrdyn/blob/main/PAPER_ARTIFACT.md).
 
-## Quickstart
+## Gymnasium environments and offline datasets
 
 ```bash
-python -m pip install 'ehrdyn-icu[gym]==2.4.0'
+python -m pip install 'ehrdyn-icu[gym]==2.4.1'
 ehrdyn-icu export-offline-datasets --output offline-datasets --format npz \
   --profiles sepsis --environment-seeds 171901
 ```
@@ -134,10 +176,10 @@ generator's next-observation proxies and logging probabilities are in
 `episode.infos` at index `t + 1` for action `t`.
 
 The train and validation seeds come from
-[`kdd267_controlled._build_groups`](src/kdd2027_benchmark/kdd267_controlled.py).
+[`kdd267_controlled._build_groups`](https://github.com/cys1102/ehrdyn/blob/main/src/kdd2027_benchmark/kdd267_controlled.py).
 The OPE seeds come from
-[`full_suite.dataset_seed`](src/kdd2027_benchmark/full_suite.py), as used by
-`run_full_ope`. The [quickstart notebook](notebooks/quickstart.ipynb) uses
+[`full_suite.dataset_seed`](https://github.com/cys1102/ehrdyn/blob/main/src/kdd2027_benchmark/full_suite.py), as used by
+`run_full_ope`. The [quickstart notebook](https://github.com/cys1102/ehrdyn/blob/main/notebooks/quickstart.ipynb) uses
 NumPy and Gymnasium. Notebook tooling is installed separately.
 
 ## Credentialed MIMIC-IV construction
@@ -156,8 +198,8 @@ The command validates all 14 required input tables, reconstructs the five
 cohorts and deterministic subject roles, applies train-only preprocessing, and
 writes role-specific modeling arrays to a restricted local directory. Use
 `--aggregate-only` to validate construction without writing the modeling
-arrays. See [CREDENTIALED_CONSTRUCTOR.md](CREDENTIALED_CONSTRUCTOR.md) and
-[MIMIC_ACCESS.md](MIMIC_ACCESS.md). The author-side reference run took about
+arrays. See [CREDENTIALED_CONSTRUCTOR.md](https://github.com/cys1102/ehrdyn/blob/main/CREDENTIALED_CONSTRUCTOR.md) and
+[MIMIC_ACCESS.md](https://github.com/cys1102/ehrdyn/blob/main/MIMIC_ACCESS.md). The author-side reference run took about
 2 hours 8 minutes, peaked at 81.3 GiB resident memory, and used 32.3 GiB of
 temporary disk.
 
@@ -175,9 +217,9 @@ ehrdyn-icu score-ehr-components \
 The default submission is an installed synthetic example. An explicit
 `--submission` path always overrides it.
 
-See [EHR_COMPONENT_SCORER.md](EHR_COMPONENT_SCORER.md),
-[SCHEMA_VALIDATION.md](SCHEMA_VALIDATION.md), and
-[CANONICAL_SERIALIZATION.md](CANONICAL_SERIALIZATION.md).
+See [EHR_COMPONENT_SCORER.md](https://github.com/cys1102/ehrdyn/blob/main/EHR_COMPONENT_SCORER.md),
+[SCHEMA_VALIDATION.md](https://github.com/cys1102/ehrdyn/blob/main/SCHEMA_VALIDATION.md), and
+[CANONICAL_SERIALIZATION.md](https://github.com/cys1102/ehrdyn/blob/main/CANONICAL_SERIALIZATION.md).
 
 ## Controlled-environment entrant
 
@@ -195,7 +237,7 @@ ensemble demonstration entrants. One or more explicit `--entrant` arguments
 always override those examples.
 
 The full 40-environment workflow is documented in
-[RECURSIVE_WORLD_MODEL_ENTRANT.md](RECURSIVE_WORLD_MODEL_ENTRANT.md). The
+[RECURSIVE_WORLD_MODEL_ENTRANT.md](https://github.com/cys1102/ehrdyn/blob/main/RECURSIVE_WORLD_MODEL_ENTRANT.md). The
 demonstration entrant is an interface example and is not part of a scientific
 leaderboard.
 
@@ -222,7 +264,7 @@ checks. They do not regenerate the paper's full numerical 21-method by
 algorithm-family superiority evidence. `generate-full-suite` enumerates the
 controlled contracts, while `evaluate-world-model-full` evaluates one external
 entrant; neither command reconstructs the bundled paper result tables. See
-[the 21-method quickstart](docs/21_method_quickstart.md).
+[the 21-method quickstart](https://github.com/cys1102/ehrdyn/blob/main/docs/21_method_quickstart.md).
 
 Fitted sepsis, AKI, and heart-failure simulators default to `terminal_once`:
 zero reward before the final valid transition, then one sampled -1 or +1
@@ -233,8 +275,8 @@ formula evaluated on the simulated next state. Release v2.1.1 and the submitted
 paper used `per_step_head` for every fitted task. Pass
 `--reward-emission-mode per_step_head` to `fitted-simulator --mode evaluate`
 or `fitted-synthetic-smoke` to select that legacy behavior explicitly. See
-[the fitted quickstart](docs/fitted_simulator_quickstart.md) and
-[CHANGELOG.md](CHANGELOG.md).
+[the fitted quickstart](https://github.com/cys1102/ehrdyn/blob/main/docs/fitted_simulator_quickstart.md) and
+[CHANGELOG.md](https://github.com/cys1102/ehrdyn/blob/main/CHANGELOG.md).
 
 ## Included interfaces
 
@@ -254,16 +296,16 @@ an open estimator-submission API.
 
 MIMIC-IV remains governed by PhysioNet credentialing and is not redistributed.
 The constructor runs only inside an authorized local environment and publishes
-no MIMIC-derived scientific results. See [MIMIC_ACCESS.md](MIMIC_ACCESS.md),
-[KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md), and
-[ETHICS_AND_MISUSE.md](ETHICS_AND_MISUSE.md).
+no MIMIC-derived scientific results. See [MIMIC_ACCESS.md](https://github.com/cys1102/ehrdyn/blob/main/MIMIC_ACCESS.md),
+[KNOWN_LIMITATIONS.md](https://github.com/cys1102/ehrdyn/blob/main/KNOWN_LIMITATIONS.md), and
+[ETHICS_AND_MISUSE.md](https://github.com/cys1102/ehrdyn/blob/main/ETHICS_AND_MISUSE.md).
 
 Intended use includes nonclinical evaluation of forecasting, simulator-based
 policy construction, direct simulator returns, and OPE recovery. Unsupported
 uses include treatment recommendation, causal effect estimation,
 counterfactual benefit claims, clinical deployment, and autonomous decisions.
 
-Citation metadata are in [CITATION.cff](CITATION.cff). The repository is
+Citation metadata are in [CITATION.cff](https://github.com/cys1102/ehrdyn/blob/main/CITATION.cff). The repository is
 <https://github.com/cys1102/ehrdyn>.
 
 ## Known-effect simulators and diagnostics (2.3.0)
