@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.2
+
+- Rewrote the README in plain language, starting with the quickstart and results before covering datasets, model and policy submission, OPE, credentialed MIMIC-IV sections, known-effect simulators, and tests.
+- Explained technical terms where they first appear.
+- Clarified that each score is compared with one reference rule, the fixed rule with the highest average score. This is the minimum-action rule in controlled environments and the behavior policy in fitted simulators.
+- Left the code, environments, and results unchanged.
+
 ## 2.4.1
 
 - Rewrote the README opening for new readers. It now leads with installation from PyPI, a Gymnasium example, and results.
